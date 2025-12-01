@@ -43,6 +43,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -50,9 +51,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import com.example.appvidasalud.ui.theme.GreenPrimary
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -136,7 +137,7 @@ fun GoalsScreen() {
                 .background(MaterialTheme.colorScheme.background)
         ) {
 
-            // ---------------- HEADER BONITO ----------------
+            // ---------------- HEADER ----------------
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -190,6 +191,9 @@ fun GoalsScreen() {
             )
 
             Spacer(Modifier.height(18.dp))
+
+            // ---------------- RESUMEN DEL DÍA ----------------
+            DailySummarySection(selectedDate)
 
             // ---------------- LISTA DE METAS ----------------
             GoalsListSection(selectedDate)
@@ -296,9 +300,9 @@ fun CalendarCard(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceAround
             ) {
-                DayOfWeek.values().forEach {
+                DayOfWeek.values().forEach { dayOfWeek ->
                     Text(
-                        it.getDisplayName(TextStyle.NARROW, Locale("es")),
+                        dayOfWeek.getDisplayName(TextStyle.NARROW, Locale("es")),
                         fontWeight = FontWeight.SemiBold,
                         color = Color.Gray
                     )
@@ -351,7 +355,7 @@ fun DaysGrid(
                             val hasGoals = getGoalsForDate(day).isNotEmpty()
 
                             val scale by animateFloatAsState(
-                                if (isSelected) 1.12f else 1f,
+                                targetValue = if (isSelected) 1.12f else 1f,
                                 animationSpec = spring(stiffness = 200f),
                                 label = ""
                             )
@@ -397,10 +401,102 @@ fun DaysGrid(
                                 }
                             }
                         }
+                    } else {
+                        Spacer(Modifier.size(40.dp))
                     }
                 }
             }
         }
+    }
+}
+
+// -------------------- RESUMEN DEL DÍA --------------------
+
+@RequiresApi(Build.VERSION_CODES.O)
+@Composable
+fun DailySummarySection(selectedDate: LocalDate) {
+    val goals = getGoalsForDate(selectedDate)
+    val total = goals.size
+    val completed = goals.count { it.isCompleted }
+    val progress = if (total == 0) 0f else completed.toFloat() / total
+
+    val hour = LocalTime.now().hour
+    val timeText = when {
+        hour < 12 -> "Mañana"
+        hour < 18 -> "Tarde"
+        else -> "Noche"
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+    ) {
+
+        Text(
+            "Resumen del día",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            ),
+            elevation = CardDefaults.cardElevation(4.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text("Metas del día", fontSize = 14.sp)
+                        Text(
+                            "$completed / $total",
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = GreenPrimary
+                        )
+                    }
+
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("Progreso", fontSize = 14.sp)
+                        Text(
+                            "${(progress * 100).toInt()}%",
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = GreenPrimary
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(50)),
+                )
+
+                Spacer(Modifier.height(16.dp))
+
+                Text(
+                    "Estado del día: $timeText",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -499,7 +595,6 @@ fun GoalItem(goal: Goal) {
                 )
             )
 
-            // No usamos weight, solo dejamos que el texto se adapte
             Text(
                 goal.description,
                 modifier = Modifier
